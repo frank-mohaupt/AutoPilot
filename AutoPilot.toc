@@ -1,0 +1,7 @@
+## Interface: 16001
+## Title: AutoPilot
+## Notes: Automatically hides the UI during taxi flights.
+## Version: 1.0.0
+## Author: Frank
+
+AutoPilot.lua
