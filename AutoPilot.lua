@@ -9,6 +9,56 @@ local uiVisible = true
 local currentAlpha = 1
 local targetAlpha = 1
 
+local hiddenCVars = {
+    "UnitNameOwn",
+    "UnitNameFriendlyPlayerName",
+    "UnitNameEnemyPlayerName",
+    "UnitNameFriendlyMinionName",
+    "UnitNameEnemyMinionName",
+    "UnitNameNPC",
+    "UnitNameHostleNPC",
+    "UnitNameFriendlySpecialNPCName",
+    "UnitNameInteractiveNPC",
+    "UnitNameNonCombatCreatureName",
+    "nameplateShowAll",
+    "nameplateShowFriends",
+    "nameplateShowEnemies",
+    "nameplateShowFriendlyPlayers",
+    "nameplateShowFriendlyNpcs",
+    "nameplateShowSelf",
+}
+
+local savedCVars = nil
+
+local function HideWorldNames()
+    if savedCVars then
+        return
+    end
+
+    savedCVars = {}
+
+    for _, name in ipairs(hiddenCVars) do
+        local value = GetCVar(name)
+
+        if value ~= nil then
+            savedCVars[name] = value
+            SetCVar(name, "0")
+        end
+    end
+end
+
+local function RestoreWorldNames()
+    if not savedCVars then
+        return
+    end
+
+    for name, value in pairs(savedCVars) do
+        SetCVar(name, value)
+    end
+
+    savedCVars = nil
+end
+
 hint:SetSize(245, 30)
 hint:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 20, 20)
 hint:SetFrameStrata("TOOLTIP")
@@ -44,6 +94,13 @@ end
 local function SetInterfaceVisible(visible)
     uiVisible = visible
     targetAlpha = visible and 1 or 0
+
+    if visible then
+        RestoreWorldNames()
+    else
+        HideWorldNames()
+    end
+
     UpdateHint()
 end
 
