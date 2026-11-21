@@ -29,6 +29,7 @@ local hiddenCVars = {
 }
 
 local savedCVars = nil
+local minimapWasShown = nil
 
 local function HideWorldNames()
     if savedCVars then
@@ -97,8 +98,21 @@ local function SetInterfaceVisible(visible)
 
     if visible then
         RestoreWorldNames()
+
+        if minimapWasShown ~= nil and MinimapCluster then
+            MinimapCluster:SetShown(minimapWasShown)
+            minimapWasShown = nil
+        end
     else
         HideWorldNames()
+
+        if MinimapCluster then
+            if minimapWasShown == nil then
+                minimapWasShown = MinimapCluster:IsShown()
+            end
+
+            MinimapCluster:Hide()
+        end
     end
 
     UpdateHint()
