@@ -29,7 +29,6 @@ local hiddenCVars = {
 }
 
 local savedCVars = nil
-local minimapWasShown = nil
 
 local function HideWorldNames()
     if savedCVars then
@@ -61,7 +60,7 @@ local function RestoreWorldNames()
 end
 
 hint:SetSize(245, 30)
-hint:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 20, 20)
+hint:SetPoint("BOTTOMLEFT", WorldFrame, "BOTTOMLEFT", 20, 20)
 hint:SetFrameStrata("TOOLTIP")
 hint:SetBackdrop({
     bgFile = "Interface\\Buttons\\WHITE8X8",
@@ -97,22 +96,10 @@ local function SetInterfaceVisible(visible)
     targetAlpha = visible and 1 or 0
 
     if visible then
+        UIParent:Show()
         RestoreWorldNames()
-
-        if minimapWasShown ~= nil and MinimapCluster then
-            MinimapCluster:SetShown(minimapWasShown)
-            minimapWasShown = nil
-        end
     else
         HideWorldNames()
-
-        if MinimapCluster then
-            if minimapWasShown == nil then
-                minimapWasShown = MinimapCluster:IsShown()
-            end
-
-            MinimapCluster:Hide()
-        end
     end
 
     UpdateHint()
@@ -132,6 +119,10 @@ frame:SetScript("OnUpdate", function(self, elapsed)
     end
 
     UIParent:SetAlpha(currentAlpha)
+
+    if currentAlpha == 0 then
+        UIParent:Hide()
+    end
 end)
 
 frame:EnableKeyboard(false)
@@ -155,7 +146,7 @@ local function UpdateFlightState()
     SetInterfaceVisible(not onTaxi)
 end
 
-local events = CreateFrame("Frame")
+local events = CreateFrame("Frame", nil, WorldFrame)
 
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("PLAYER_CONTROL_LOST")
