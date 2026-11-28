@@ -1,5 +1,4 @@
 local FADE_DURATION = 0.6
-local TOGGLE_KEY = "X"
 
 local frame = CreateFrame("Frame", nil, WorldFrame)
 local hint = CreateFrame("Frame", nil, WorldFrame, "BackdropTemplate")
@@ -28,7 +27,45 @@ local hiddenCVars = {
     "nameplateShowSelf",
 }
 
-local savedCVars = nil
+local savedCVars
+
+local function GetToggleKey()
+    return GetBindingKey("TOGGLEUI")
+end
+
+local function GetToggleLabel()
+    local key = GetToggleKey()
+    if not key then
+        return nil
+    end
+
+    return key:gsub("ALT%-", "Alt+")
+              :gsub("CTRL%-", "Ctrl+")
+              :gsub("SHIFT%-", "Shift+")
+end
+
+local function IsToggleKey(key)
+    local binding = GetToggleKey()
+    if not binding then
+        return false
+    end
+
+    local pressed = key
+
+    if IsShiftKeyDown() then
+        pressed = "SHIFT-" .. pressed
+    end
+
+    if IsControlKeyDown() then
+        pressed = "CTRL-" .. pressed
+    end
+
+    if IsAltKeyDown() then
+        pressed = "ALT-" .. pressed
+    end
+
+    return pressed == binding
+end
 
 local function HideWorldNames()
     if savedCVars then
@@ -82,10 +119,13 @@ local function UpdateHint()
         return
     end
 
-    if uiVisible then
-        label:SetText(TOGGLE_KEY .. " drücken, um UI auszublenden")
+    local key = GetToggleLabel()
+
+    if key then
+        local action = uiVisible and "auszublenden" or "einzublenden"
+        label:SetText(key .. " drücken, um UI " .. action)
     else
-        label:SetText(TOGGLE_KEY .. " drücken, um UI einzublenden")
+        label:SetText("Interface-Taste nicht belegt")
     end
 
     hint:Show()
@@ -129,7 +169,11 @@ frame:EnableKeyboard(false)
 frame:SetPropagateKeyboardInput(true)
 
 frame:SetScript("OnKeyDown", function(self, key)
-    if onTaxi and key == TOGGLE_KEY then
+    local toggle = onTaxi and IsToggleKey(key)
+
+    self:SetPropagateKeyboardInput(not toggle)
+
+    if toggle then
         SetInterfaceVisible(not uiVisible)
     end
 end)
@@ -151,7 +195,12 @@ local events = CreateFrame("Frame", nil, WorldFrame)
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("PLAYER_CONTROL_LOST")
 events:RegisterEvent("PLAYER_CONTROL_GAINED")
+events:RegisterEvent("UPDATE_BINDINGS")
 
-events:SetScript("OnEvent", function()
-    C_Timer.After(0.1, UpdateFlightState)
+events:SetScript("OnEvent", function(self, event)
+    if event == "UPDATE_BINDINGS" then
+        UpdateHint()
+    else
+        C_Timer.After(0.1, UpdateFlightState)
+    end
 end)
