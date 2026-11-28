@@ -45,8 +45,8 @@ local function GetToggleLabel()
 end
 
 local function IsToggleKey(key)
-    local binding = GetToggleKey()
-    if not binding then
+    local first, second = GetBindingKey("TOGGLEUI")
+    if not first then
         return false
     end
 
@@ -64,7 +64,7 @@ local function IsToggleKey(key)
         pressed = "ALT-" .. pressed
     end
 
-    return pressed == binding
+    return pressed == first or pressed == second
 end
 
 local function HideWorldNames()
@@ -165,11 +165,11 @@ frame:SetScript("OnUpdate", function(self, elapsed)
     end
 end)
 
-frame:EnableKeyboard(false)
+frame:EnableKeyboard(true)
 frame:SetPropagateKeyboardInput(true)
 
 frame:SetScript("OnKeyDown", function(self, key)
-    local toggle = onTaxi and IsToggleKey(key)
+    local toggle = IsToggleKey(key)
 
     self:SetPropagateKeyboardInput(not toggle)
 
@@ -186,7 +186,6 @@ local function UpdateFlightState()
     end
 
     onTaxi = flying
-    frame:EnableKeyboard(onTaxi)
     SetInterfaceVisible(not onTaxi)
 end
 
