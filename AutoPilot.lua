@@ -44,29 +44,6 @@ local function GetToggleLabel()
               :gsub("SHIFT%-", "Shift+")
 end
 
-local function IsToggleKey(key)
-    local first, second = GetBindingKey("TOGGLEUI")
-    if not first then
-        return false
-    end
-
-    local pressed = key
-
-    if IsShiftKeyDown() then
-        pressed = "SHIFT-" .. pressed
-    end
-
-    if IsControlKeyDown() then
-        pressed = "CTRL-" .. pressed
-    end
-
-    if IsAltKeyDown() then
-        pressed = "ALT-" .. pressed
-    end
-
-    return pressed == first or pressed == second
-end
-
 local function HideWorldNames()
     if savedCVars then
         return
@@ -165,18 +142,27 @@ frame:SetScript("OnUpdate", function(self, elapsed)
     end
 end)
 
-frame:EnableKeyboard(true)
-frame:SetPropagateKeyboardInput(true)
-
-frame:SetScript("OnKeyDown", function(self, key)
-    local toggle = IsToggleKey(key)
-
-    self:SetPropagateKeyboardInput(not toggle)
-
-    if toggle then
+local toggleButton = CreateFrame("Button", "AutoPilotTaxiToggleButton", WorldFrame)
+toggleButton:RegisterForClicks("AnyDown")
+toggleButton:SetScript("OnClick", function()
+    if onTaxi and not InCombatLockdown() then
         SetInterfaceVisible(not uiVisible)
     end
 end)
+
+local function UpdateTaxiBindings()
+    if InCombatLockdown() then
+        return
+    end
+
+    ClearOverrideBindings(toggleButton)
+
+    if onTaxi then
+        for _, key in ipairs({GetBindingKey("TOGGLEUI")}) do
+            SetOverrideBindingClick(toggleButton, false, key, toggleButton:GetName())
+        end
+    end
+end
 
 local function UpdateFlightState()
     local flying = UnitOnTaxi("player") and true or false
@@ -186,6 +172,7 @@ local function UpdateFlightState()
     end
 
     onTaxi = flying
+    UpdateTaxiBindings()
     SetInterfaceVisible(not onTaxi)
 end
 
@@ -195,10 +182,14 @@ events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("PLAYER_CONTROL_LOST")
 events:RegisterEvent("PLAYER_CONTROL_GAINED")
 events:RegisterEvent("UPDATE_BINDINGS")
+events:RegisterEvent("PLAYER_REGEN_ENABLED")
 
 events:SetScript("OnEvent", function(self, event)
     if event == "UPDATE_BINDINGS" then
+        UpdateTaxiBindings()
         UpdateHint()
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        UpdateTaxiBindings()
     else
         C_Timer.After(0.1, UpdateFlightState)
     end
