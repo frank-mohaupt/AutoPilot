@@ -2,6 +2,11 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      retry_tag:
+        description: Existing GitHub release tag to retry on CurseForge
+        type: string
+        required: false
 
 permissions:
   contents: write
@@ -18,11 +23,39 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+      - name: Check CurseForge credentials
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          if [[ -z "$CF_API_TOKEN" ]]; then
+            echo "::error::Set the CF_API_TOKEN Actions secret before running this workflow."
+            exit 1
+          fi
       - uses: actions/setup-node@v5
+        if: inputs.retry_tag == ''
         with:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: npm run release
+        if: inputs.retry_tag == ''
+      - name: Create GitHub release
+        id: release
+        if: inputs.retry_tag == ''
+        run: |
+          git tag --list 'v*' | sort > "$RUNNER_TEMP/autopilot-tags-before"
+          npm run release
+          tag=$(comm -13 "$RUNNER_TEMP/autopilot-tags-before" <(git tag --list 'v*' | sort))
+          if [[ "$tag" == *$'\n'* ]]; then
+            echo "::error::Expected at most one new release tag."
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload to CurseForge
+        if: inputs.retry_tag != '' || steps.release.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          RELEASE_TAG: ${{ inputs.retry_tag || steps.release.outputs.tag }}
+        run: bash .github/upload-curseforge.sh "$RELEASE_TAG"
