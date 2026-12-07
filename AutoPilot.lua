@@ -142,25 +142,23 @@ frame:SetScript("OnUpdate", function(self, elapsed)
     end
 end)
 
-local toggleButton = CreateFrame("Button", "AutoPilotTaxiToggleButton", WorldFrame)
+local toggleButton = CreateFrame("Button", "AutoPilotInterfaceToggleButton", WorldFrame)
 toggleButton:RegisterForClicks("AnyDown")
 toggleButton:SetScript("OnClick", function()
-    if onTaxi and not InCombatLockdown() then
+    if not InCombatLockdown() then
         SetInterfaceVisible(not uiVisible)
     end
 end)
 
-local function UpdateTaxiBindings()
+local function UpdateInterfaceBindings()
     if InCombatLockdown() then
         return
     end
 
     ClearOverrideBindings(toggleButton)
 
-    if onTaxi then
-        for _, key in ipairs({GetBindingKey("TOGGLEUI")}) do
-            SetOverrideBindingClick(toggleButton, false, key, toggleButton:GetName())
-        end
+    for _, key in ipairs({GetBindingKey("TOGGLEUI")}) do
+        SetOverrideBindingClick(toggleButton, false, key, toggleButton:GetName())
     end
 end
 
@@ -172,7 +170,6 @@ local function UpdateFlightState()
     end
 
     onTaxi = flying
-    UpdateTaxiBindings()
     SetInterfaceVisible(not onTaxi)
 end
 
@@ -186,11 +183,13 @@ events:RegisterEvent("PLAYER_REGEN_ENABLED")
 
 events:SetScript("OnEvent", function(self, event)
     if event == "UPDATE_BINDINGS" then
-        UpdateTaxiBindings()
+        UpdateInterfaceBindings()
         UpdateHint()
     elseif event == "PLAYER_REGEN_ENABLED" then
-        UpdateTaxiBindings()
+        UpdateInterfaceBindings()
     else
         C_Timer.After(0.1, UpdateFlightState)
     end
 end)
+
+UpdateInterfaceBindings()
