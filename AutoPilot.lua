@@ -1,4 +1,5 @@
 local FADE_DURATION = 0.6
+local HINT_IDLE_DURATION = 3
 
 local frame = CreateFrame("Frame", nil, WorldFrame)
 local hint = CreateFrame("Frame", nil, WorldFrame, "BackdropTemplate")
@@ -7,6 +8,8 @@ local onTaxi = false
 local uiVisible = true
 local currentAlpha = 1
 local targetAlpha = 1
+local cursorX, cursorY
+local hintExpiresAt
 
 local hiddenCVars = {
     "UnitNameOwn",
@@ -91,7 +94,7 @@ label:SetShadowOffset(1, -1)
 hint:Hide()
 
 local function UpdateHint()
-    if not onTaxi then
+    if not onTaxi or not hintExpiresAt then
         hint:Hide()
         return
     end
@@ -123,6 +126,23 @@ local function SetInterfaceVisible(visible)
 end
 
 frame:SetScript("OnUpdate", function(self, elapsed)
+    if onTaxi then
+        local x, y = GetCursorPosition()
+        local now = GetTime()
+
+        if x ~= cursorX or y ~= cursorY then
+            cursorX, cursorY = x, y
+            local wasHidden = not hintExpiresAt
+            hintExpiresAt = now + HINT_IDLE_DURATION
+            if wasHidden then
+                UpdateHint()
+            end
+        elseif hintExpiresAt and now >= hintExpiresAt then
+            hintExpiresAt = nil
+            UpdateHint()
+        end
+    end
+
     if currentAlpha == targetAlpha then
         return
     end
@@ -170,6 +190,10 @@ local function UpdateFlightState()
     end
 
     onTaxi = flying
+    hintExpiresAt = nil
+    if onTaxi then
+        cursorX, cursorY = GetCursorPosition()
+    end
     SetInterfaceVisible(not onTaxi)
 end
 
