@@ -4,12 +4,17 @@ local HINT_IDLE_DURATION = 3
 local frame = CreateFrame("Frame", nil, WorldFrame)
 local hint = CreateFrame("Frame", nil, WorldFrame, "BackdropTemplate")
 
+local bagParent = CreateFrame("Frame", nil, WorldFrame)
+bagParent:SetAllPoints(UIParent)
+
 local onTaxi = false
 local uiVisible = true
 local currentAlpha = 1
 local targetAlpha = 1
 local cursorX, cursorY
 local hintExpiresAt
+local bagsDetached = false
+local bagsVisible = false
 
 local hiddenCVars = {
     "UnitNameOwn",
@@ -94,7 +99,7 @@ label:SetShadowOffset(1, -1)
 hint:Hide()
 
 local function UpdateHint()
-    if not onTaxi or not hintExpiresAt then
+    if not onTaxi or not hintExpiresAt or bagsVisible then
         hint:Hide()
         return
     end
@@ -111,6 +116,24 @@ local function UpdateHint()
     hint:Show()
 end
 
+local function UpdateBagParent()
+    local detach = not uiVisible
+    if InCombatLockdown() or bagsDetached == detach then
+        return
+    end
+
+    local bagBarParent = BagsBar:GetParent()
+    if uiVisible then
+        ContainerFrame_ClearFullScreenFrame()
+    else
+        bagParent:SetScale(UIParent:GetEffectiveScale() / WorldFrame:GetEffectiveScale())
+        ContainerFrame_SetFullScreenFrame(bagParent)
+    end
+    -- Blizzard moves the bag bar with the panels. Keep the bar with the rest of the UI.
+    FrameUtil.SetParentMaintainRenderLayering(BagsBar, bagBarParent)
+    bagsDetached = detach
+end
+
 local function SetInterfaceVisible(visible)
     uiVisible = visible
     targetAlpha = visible and 1 or 0
@@ -122,11 +145,19 @@ local function SetInterfaceVisible(visible)
         HideWorldNames()
     end
 
+    UpdateBagParent()
+    bagsVisible = not uiVisible and bagsDetached and IsAnyBagOpen()
     UpdateHint()
 end
 
 frame:SetScript("OnUpdate", function(self, elapsed)
     if onTaxi then
+        local containersVisible = not uiVisible and bagsDetached and IsAnyBagOpen()
+        if containersVisible ~= bagsVisible then
+            bagsVisible = containersVisible
+            UpdateHint()
+        end
+
         local x, y = GetCursorPosition()
         local now = GetTime()
 
@@ -211,6 +242,7 @@ events:SetScript("OnEvent", function(self, event)
         UpdateHint()
     elseif event == "PLAYER_REGEN_ENABLED" then
         UpdateInterfaceBindings()
+        UpdateBagParent()
     else
         C_Timer.After(0.1, UpdateFlightState)
     end
