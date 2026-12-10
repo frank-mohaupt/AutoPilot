@@ -37,12 +37,8 @@ local hiddenCVars = {
 
 local savedCVars
 
-local function GetToggleKey()
-    return GetBindingKey("TOGGLEUI")
-end
-
 local function GetToggleLabel()
-    local key = GetToggleKey()
+    local key = GetBindingKey("TOGGLEUI")
     if not key then
         return nil
     end
@@ -134,6 +130,10 @@ local function UpdateBagParent()
     bagsDetached = detach
 end
 
+local function AreBagsVisible()
+    return not uiVisible and bagsDetached and IsAnyBagOpen()
+end
+
 local function SetInterfaceVisible(visible)
     uiVisible = visible
     targetAlpha = visible and 1 or 0
@@ -146,34 +146,34 @@ local function SetInterfaceVisible(visible)
     end
 
     UpdateBagParent()
-    bagsVisible = not uiVisible and bagsDetached and IsAnyBagOpen()
+    bagsVisible = AreBagsVisible()
     UpdateHint()
 end
 
-frame:SetScript("OnUpdate", function(self, elapsed)
-    if onTaxi then
-        local containersVisible = not uiVisible and bagsDetached and IsAnyBagOpen()
-        if containersVisible ~= bagsVisible then
-            bagsVisible = containersVisible
-            UpdateHint()
-        end
-
-        local x, y = GetCursorPosition()
-        local now = GetTime()
-
-        if x ~= cursorX or y ~= cursorY then
-            cursorX, cursorY = x, y
-            local wasHidden = not hintExpiresAt
-            hintExpiresAt = now + HINT_IDLE_DURATION
-            if wasHidden then
-                UpdateHint()
-            end
-        elseif hintExpiresAt and now >= hintExpiresAt then
-            hintExpiresAt = nil
-            UpdateHint()
-        end
+local function UpdateTaxiHint()
+    local containersVisible = AreBagsVisible()
+    if containersVisible ~= bagsVisible then
+        bagsVisible = containersVisible
+        UpdateHint()
     end
 
+    local x, y = GetCursorPosition()
+    local now = GetTime()
+
+    if x ~= cursorX or y ~= cursorY then
+        cursorX, cursorY = x, y
+        local wasHidden = not hintExpiresAt
+        hintExpiresAt = now + HINT_IDLE_DURATION
+        if wasHidden then
+            UpdateHint()
+        end
+    elseif hintExpiresAt and now >= hintExpiresAt then
+        hintExpiresAt = nil
+        UpdateHint()
+    end
+end
+
+local function UpdateInterfaceFade(elapsed)
     if currentAlpha == targetAlpha then
         return
     end
@@ -191,6 +191,13 @@ frame:SetScript("OnUpdate", function(self, elapsed)
     if currentAlpha == 0 then
         UIParent:Hide()
     end
+end
+
+frame:SetScript("OnUpdate", function(_, elapsed)
+    if onTaxi then
+        UpdateTaxiHint()
+    end
+    UpdateInterfaceFade(elapsed)
 end)
 
 local toggleButton = CreateFrame("Button", "AutoPilotInterfaceToggleButton", WorldFrame)
@@ -236,7 +243,7 @@ events:RegisterEvent("PLAYER_CONTROL_GAINED")
 events:RegisterEvent("UPDATE_BINDINGS")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 
-events:SetScript("OnEvent", function(self, event)
+events:SetScript("OnEvent", function(_, event)
     if event == "UPDATE_BINDINGS" then
         UpdateInterfaceBindings()
         UpdateHint()
