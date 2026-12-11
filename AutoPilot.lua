@@ -37,16 +37,65 @@ local hiddenCVars = {
 
 local savedCVars
 
-local function GetToggleLabel()
-    local key = GetBindingKey("TOGGLEUI")
-    if not key then
-        return nil
-    end
+local hintTranslations = {
+    enUS = {
+        hide = "Press %s to hide the UI",
+        show = "Press %s to show the UI",
+        unbound = "No key assigned to Toggle User Interface",
+    },
+    deDE = {
+        hide = "%s drücken, um die UI auszublenden",
+        show = "%s drücken, um die UI einzublenden",
+        unbound = "Interface-Taste nicht belegt",
+    },
+    frFR = {
+        hide = "Appuyez sur %s pour masquer l’interface",
+        show = "Appuyez sur %s pour afficher l’interface",
+        unbound = "Aucun raccourci pour afficher ou masquer l’interface",
+    },
+    esES = {
+        hide = "Pulsa %s para ocultar la interfaz",
+        show = "Pulsa %s para mostrar la interfaz",
+        unbound = "No hay una tecla asignada para alternar la interfaz",
+    },
+    esMX = {
+        hide = "Presiona %s para ocultar la interfaz",
+        show = "Presiona %s para mostrar la interfaz",
+        unbound = "No hay una tecla asignada para alternar la interfaz",
+    },
+    itIT = {
+        hide = "Premi %s per nascondere l’interfaccia",
+        show = "Premi %s per mostrare l’interfaccia",
+        unbound = "Nessun tasto assegnato per mostrare o nascondere l’interfaccia",
+    },
+    ptBR = {
+        hide = "Pressione %s para ocultar a interface",
+        show = "Pressione %s para mostrar a interface",
+        unbound = "Nenhuma tecla atribuída para alternar a interface",
+    },
+    ruRU = {
+        hide = "Нажмите %s, чтобы скрыть интерфейс",
+        show = "Нажмите %s, чтобы показать интерфейс",
+        unbound = "Клавиша для переключения интерфейса не назначена",
+    },
+    koKR = {
+        hide = "%s 키를 눌러 인터페이스 숨기기",
+        show = "%s 키를 눌러 인터페이스 표시하기",
+        unbound = "인터페이스 전환에 지정된 키가 없습니다",
+    },
+    zhCN = {
+        hide = "按 %s 隐藏界面",
+        show = "按 %s 显示界面",
+        unbound = "未设置切换界面的快捷键",
+    },
+    zhTW = {
+        hide = "按 %s 隱藏介面",
+        show = "按 %s 顯示介面",
+        unbound = "尚未設定切換介面的快捷鍵",
+    },
+}
 
-    return key:gsub("ALT%-", "Alt+")
-              :gsub("CTRL%-", "Ctrl+")
-              :gsub("SHIFT%-", "Shift+")
-end
+local hintText = hintTranslations[GetLocale()] or hintTranslations.enUS
 
 local function HideWorldNames()
     if savedCVars then
@@ -100,15 +149,15 @@ local function UpdateHint()
         return
     end
 
-    local key = GetToggleLabel()
-
+    local key = GetBindingKey("TOGGLEUI")
     if key then
-        local action = uiVisible and "auszublenden" or "einzublenden"
-        label:SetText(key .. " drücken, um UI " .. action)
+        local message = uiVisible and hintText.hide or hintText.show
+        label:SetText(message:format(GetBindingText(key, "KEY_")))
     else
-        label:SetText("Interface-Taste nicht belegt")
+        label:SetText(hintText.unbound)
     end
 
+    hint:SetWidth(math.max(245, label:GetStringWidth() + 24))
     hint:Show()
 end
 
