@@ -2,10 +2,6 @@ local FADE_DURATION = 0.6
 local HINT_IDLE_DURATION = 3
 
 local frame = CreateFrame("Frame", nil, WorldFrame)
-local hint = CreateFrame("Frame", nil, WorldFrame, "BackdropTemplate")
-
-local bagParent = CreateFrame("Frame", nil, WorldFrame)
-bagParent:SetAllPoints(UIParent)
 
 local onTaxi = false
 local uiVisible = true
@@ -13,8 +9,6 @@ local currentAlpha = 1
 local targetAlpha = 1
 local cursorX, cursorY
 local hintExpiresAt
-local bagsDetached = false
-local bagsVisible = false
 
 local hiddenCVars = {
     "UnitNameOwn",
@@ -126,25 +120,57 @@ local function RestoreWorldNames()
     savedCVars = nil
 end
 
-hint:SetSize(245, 30)
-hint:SetPoint("BOTTOMLEFT", WorldFrame, "BOTTOMLEFT", 20, 20)
-hint:SetFrameStrata("TOOLTIP")
-hint:SetBackdrop({
-    bgFile = "Interface\\Buttons\\WHITE8X8",
-})
-hint:SetBackdropColor(0, 0, 0, 0.35)
-hint:SetAlpha(0.65)
+local function CreateTaxiHint()
+    local hint = CreateFrame("Frame", nil, WorldFrame, "BackdropTemplate")
+    hint:SetSize(245, 30)
+    hint:SetPoint("BOTTOMLEFT", WorldFrame, "BOTTOMLEFT", 20, 20)
+    hint:SetFrameStrata("TOOLTIP")
+    hint:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+    })
+    hint:SetBackdropColor(0, 0, 0, 0.35)
+    hint:SetAlpha(0.65)
+    hint:Hide()
 
-local label = hint:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-label:SetPoint("CENTER")
-label:SetTextColor(1, 1, 1)
-label:SetShadowColor(0, 0, 0, 1)
-label:SetShadowOffset(1, -1)
+    local label = hint:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    label:SetPoint("CENTER")
+    label:SetTextColor(1, 1, 1)
+    label:SetShadowColor(0, 0, 0, 1)
+    label:SetShadowOffset(1, -1)
 
-hint:Hide()
+    return hint, label
+end
 
-local function UpdateHint()
-    if not onTaxi or not hintExpiresAt or bagsVisible then
+local function RestoreCursor()
+    ResetCursor()
+end
+
+local function CreateCursorCover()
+    local cover = CreateFrame("Frame", nil, WorldFrame)
+    cover:SetAllPoints(WorldFrame)
+    cover:SetFrameStrata("BACKGROUND")
+    cover:Hide()
+    cover:SetScript("OnEnter", function()
+        SetCursor("Interface\\AddOns\\AutoPilot\\HiddenCursor")
+    end)
+    cover:SetScript("OnLeave", RestoreCursor)
+    cover:SetScript("OnHide", RestoreCursor)
+    cover:SetMouseMotionEnabled(true)
+    cover:SetMouseClickEnabled(false)
+    return cover
+end
+
+local hint, label = CreateTaxiHint()
+local cursorCover = CreateCursorCover()
+
+local function UpdateTaxiOverlay()
+    if onTaxi and not uiVisible and not hintExpiresAt then
+        cursorCover:Show()
+    else
+        cursorCover:Hide()
+    end
+
+    if not onTaxi or not hintExpiresAt then
         hint:Hide()
         return
     end
@@ -161,28 +187,6 @@ local function UpdateHint()
     hint:Show()
 end
 
-local function UpdateBagParent()
-    local detach = not uiVisible
-    if InCombatLockdown() or bagsDetached == detach then
-        return
-    end
-
-    local bagBarParent = BagsBar:GetParent()
-    if uiVisible then
-        ContainerFrame_ClearFullScreenFrame()
-    else
-        bagParent:SetScale(UIParent:GetEffectiveScale() / WorldFrame:GetEffectiveScale())
-        ContainerFrame_SetFullScreenFrame(bagParent)
-    end
-    -- Blizzard moves the bag bar with the panels. Keep the bar with the rest of the UI.
-    FrameUtil.SetParentMaintainRenderLayering(BagsBar, bagBarParent)
-    bagsDetached = detach
-end
-
-local function AreBagsVisible()
-    return not uiVisible and bagsDetached and IsAnyBagOpen()
-end
-
 local function SetInterfaceVisible(visible)
     uiVisible = visible
     targetAlpha = visible and 1 or 0
@@ -194,31 +198,23 @@ local function SetInterfaceVisible(visible)
         HideWorldNames()
     end
 
-    UpdateBagParent()
-    bagsVisible = AreBagsVisible()
-    UpdateHint()
+    UpdateTaxiOverlay()
 end
 
-local function UpdateTaxiHint()
-    local containersVisible = AreBagsVisible()
-    if containersVisible ~= bagsVisible then
-        bagsVisible = containersVisible
-        UpdateHint()
-    end
-
+local function UpdateMouseActivity()
     local x, y = GetCursorPosition()
     local now = GetTime()
 
     if x ~= cursorX or y ~= cursorY then
         cursorX, cursorY = x, y
-        local wasHidden = not hintExpiresAt
+        local wasIdle = not hintExpiresAt
         hintExpiresAt = now + HINT_IDLE_DURATION
-        if wasHidden then
-            UpdateHint()
+        if wasIdle then
+            UpdateTaxiOverlay()
         end
     elseif hintExpiresAt and now >= hintExpiresAt then
         hintExpiresAt = nil
-        UpdateHint()
+        UpdateTaxiOverlay()
     end
 end
 
@@ -242,12 +238,14 @@ local function UpdateInterfaceFade(elapsed)
     end
 end
 
-frame:SetScript("OnUpdate", function(_, elapsed)
+local function OnUpdate(_, elapsed)
     if onTaxi then
-        UpdateTaxiHint()
+        UpdateMouseActivity()
     end
     UpdateInterfaceFade(elapsed)
-end)
+end
+
+frame:SetScript("OnUpdate", OnUpdate)
 
 local toggleButton = CreateFrame("Button", "AutoPilotInterfaceToggleButton", WorldFrame)
 toggleButton:RegisterForClicks("AnyDown")
@@ -292,16 +290,16 @@ events:RegisterEvent("PLAYER_CONTROL_GAINED")
 events:RegisterEvent("UPDATE_BINDINGS")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 
-events:SetScript("OnEvent", function(_, event)
+local function OnEvent(_, event)
     if event == "UPDATE_BINDINGS" then
         UpdateInterfaceBindings()
-        UpdateHint()
+        UpdateTaxiOverlay()
     elseif event == "PLAYER_REGEN_ENABLED" then
         UpdateInterfaceBindings()
-        UpdateBagParent()
     else
         C_Timer.After(0.1, UpdateFlightState)
     end
-end)
+end
 
+events:SetScript("OnEvent", OnEvent)
 UpdateInterfaceBindings()
