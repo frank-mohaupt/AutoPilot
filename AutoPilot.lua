@@ -163,6 +163,25 @@ end
 local hint, label = CreateTaxiHint()
 local cursorCover = CreateCursorCover()
 
+local modifierLabels = {
+    ALT = IsMacClient() and "Option" or "Alt",
+    CTRL = GetLocale() == "deDE" and "Strg" or "Ctrl",
+    SHIFT = "Shift",
+    META = IsMacClient() and "Command" or "Meta",
+}
+
+local function FormatBindingKey(key)
+    local parts = {}
+    local modifier, remaining = key:match("^([A-Z]+)%-(.+)$")
+    while modifier and modifierLabels[modifier] do
+        parts[#parts + 1] = modifierLabels[modifier]
+        key = remaining
+        modifier, remaining = key:match("^([A-Z]+)%-(.+)$")
+    end
+    parts[#parts + 1] = GetBindingText(key, "KEY_", false)
+    return table.concat(parts, "+")
+end
+
 local function UpdateTaxiOverlay()
     if onTaxi and not uiVisible and not hintExpiresAt then
         cursorCover:Show()
@@ -178,7 +197,7 @@ local function UpdateTaxiOverlay()
     local key = GetBindingKey("TOGGLEUI")
     if key then
         local message = uiVisible and hintText.hide or hintText.show
-        label:SetText(message:format(GetBindingText(key, "KEY_")))
+        label:SetText(message:format(FormatBindingKey(key)))
     else
         label:SetText(hintText.unbound)
     end
