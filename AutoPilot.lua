@@ -1,5 +1,6 @@
 local FADE_DURATION = 0.6
 local HINT_IDLE_DURATION = 3
+local FLIGHT_CHECK_INTERVAL = 0.5
 
 local frame = CreateFrame("Frame", nil, WorldFrame)
 
@@ -321,4 +322,5 @@ local function OnEvent(_, event)
 end
 
 events:SetScript("OnEvent", OnEvent)
+C_Timer.NewTicker(FLIGHT_CHECK_INTERVAL, UpdateFlightState)
 UpdateInterfaceBindings()
