@@ -2,7 +2,7 @@
 ## Title: AutoPilot
 ## IconTexture: Interface\AddOns\AutoPilot\AutoPilotIcon
 ## Notes: Automatically hides the UI during taxi flights. Use your usual UI toggle key to hide or show it manually.
-## Version: 1.0.0
+## Version: 1.1.0
 ## Author: Frank
 
 AutoPilot.lua
