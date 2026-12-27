@@ -22,6 +22,12 @@ fi
 
 notes=$(gh release view "$tag" --json body --jq .body)
 files=(AutoPilot.lua AutoPilot.toc AutoPilotIcon.tga)
+if git cat-file -e "$commit:HiddenCursor.tga" 2>/dev/null; then
+  files+=(HiddenCursor.tga)
+elif git show "$commit:AutoPilot.lua" | grep HiddenCursor >/dev/null; then
+  echo "Missing HiddenCursor.tga in $tag." >&2
+  exit 1
+fi
 if git cat-file -e "$commit:LICENSE" 2>/dev/null; then
   files+=(LICENSE)
 fi
